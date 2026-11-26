@@ -1,0 +1,3 @@
+cd D:\0415\0415\miniapp
+& D:\0415\0415\venv\Scripts\Activate.ps1
+python -m flask run --host=0.0.0.0 --port=5000
