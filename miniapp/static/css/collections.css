@@ -1,0 +1,18 @@
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,"SF Pro Display",system-ui,"Segoe UI",sans-serif;background:#1a1a1a;color:#f4eef2}
+.app{max-width:560px;margin:0 auto;min-height:100vh;background:#241c28;padding-bottom:40px}
+.hd{background:#ffb6d9;color:#3a1128;padding:18px 16px;display:flex;align-items:center;gap:12px}
+.hd a{color:inherit;text-decoration:none;font-weight:700}.hd h1{font-size:20px;flex:1}
+.pad{padding:16px}
+h2{font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:#ffb6d9;margin:22px 0 10px}
+.card{background:#2f2535;border-radius:18px;padding:14px;margin-bottom:12px}
+.card .top{display:flex;gap:12px;align-items:center;cursor:pointer}
+.cover{width:56px;height:56px;border-radius:14px;object-fit:cover;background:#3b2f43;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px}
+.card .t{flex:1;min-width:0}.card .t b{display:block}
+.detail{margin-top:12px;border-top:1px solid rgba(255,255,255,.1);padding-top:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.it{display:flex;gap:10px;align-items:center;padding:8px 0}
+.it img{width:44px;height:44px;border-radius:10px;object-fit:cover}
+.it .x{margin-left:auto;background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:16px}
+select.sx-input,input.sx-input{margin-bottom:8px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0}
