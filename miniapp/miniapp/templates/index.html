@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>TAG</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Leaflet CSS -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+    />
+    <!-- Leaflet JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <link rel="stylesheet" href="/static/css/index.css" />
+  </head>
+  <body
+    data-user-id="{{ current_user.id }}"
+    data-user-name="{{ current_user.nickname }}"
+    data-user-avatar="{{ current_user.avatar or '' }}"
+  >
+    <div class="app">
+      <header class="header">
+
+        <button class="burger-menu-btn" id="burgerMenuBtn">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+
+        <h1>TAG</h1>
+
+        <div class="header-buttons">
+
+          <div class="themes-menu">
+            <button id="themesBtn" class="themes-button">Themes ▼</button>
+            <div id="themesDropdown" class="themes-dropdown hidden">
+              <button class="theme-chip active" data-theme="all">
+                All
+              </button>
+              <button class="theme-chip" data-theme="popular">
+                Popular
+              </button>
+              <button class="theme-chip" data-theme="culture">Culture</button>
+              <button class="theme-chip" data-theme="for-photos">
+                For Photos
+              </button>
+              <button class="theme-chip" data-theme="restaurant">
+                Restaurant
+              </button>
+              <button class="theme-chip" data-theme="yum">Yum</button>
+              <button class="theme-chip" data-theme="leisure">Leisure</button>
+              <button class="theme-chip" data-theme="бюджетно">Бюджетно</button>
+              <button class="theme-chip" data-theme="нишевые">Нишевые</button>
+              <button class="theme-chip" data-theme="бары">Бары</button>
+            </div>
+          </div>
+
+          <div class="cities-menu">
+            <button id="citiesBtn" class="cities-button">Новосибирск ▼</button>
+            <div id="citiesDropdown" class="cities-dropdown hidden">
+              <button class="city-chip active" data-city="novosibirsk">
+                Новосибирск
+              </button>
+              <button class="city-chip" data-city="moscow">Москва</button>
+              <button class="city-chip" data-city="spb">Санкт-Петербург</button>
+              <button class="city-chip" data-city="china-beijing">China-beijing</button>
+              <button class="city-chip" data-city="phuket-tai">Пхукет</button>
+              <button class="city-chip" data-city="bangkok-tai">Бангкок</button>
+              <button class="city-chip" data-city="berlin-germany">Берлин</button>
+              <button class="city-chip" data-city="newyork-usa">Нью-Йорк</button>
+              <button class="city-chip" data-city="tokyo-japan">Токио</button>
+              <button class="city-chip" data-city="china-zhangjiajie">China-zhangjiajie</button>
+              <button class="city-chip add-city" data-city="add">
+                ➕ Добавить город
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="burger-menu" id="burgerMenu">
+        <div class="burger-menu-content">
+          <button class="burger-menu-item" id="suggestBtn">
+            ➕ Suggest a location
+          </button>
+          <button class="burger-menu-item" id="searchBtn">
+            🔍 Search users
+          </button>
+          <button class="burger-menu-item" id="gamesBtn">
+            🎮 Games
+          </button>
+          <button class="burger-menu-item" id="favoritesBtn">
+            ⭐ Collections
+          </button>
+        </div>
+      </div>
+
+      <main class="content">
+        <div id="placesList" class="places-list">
+          <p>Загрузка локаций...</p>
+        </div>
+      </main>
+
+      <div id="profileModal" class="modal hidden">
+        <div class="modal-content">
+          <button id="secretEyeBtn" class="secret-eye-btn" type="button" aria-label="Unlock hidden locations">
+            <span class="secret-eye-shape"></span>
+            <span class="secret-eye-pupil"></span>
+          </button>
+          <button class="modal-close-btn" id="profileCloseBtn">✕</button>
+          <h2></h2>
+          <div class="profile-card">
+            <label for="avatarInput" class="avatar-upload">
+              <img
+                id="profileAvatar"
+                src="https://via.placeholder.com/120x120/fff5f5/ffd700?text=🐱"
+                alt="Blondi"
+                class="profile-avatar"
+              />
+              <div class="upload-overlay">📸<br />Нажми для смены</div>
+            </label>
+            <input
+              type="file"
+              id="avatarInput"
+              accept="image/*"
+              style="display: none"
+            />
+
+            <div class="profile-info">
+              <div class="profile-nickname" id="profileNickname">Blondi</div>
+              <input
+                type="text"
+                id="nicknameInput"
+                placeholder="Новое имя..."
+                class="nickname-edit"
+              />
+            </div>
+          </div>
+          <div class="favorites-section">
+            <h3>Мои коллекции</h3>
+            <div id="favoritesList" class="favorites-list">
+              <p>Коллекции появятся после добавления.</p>
+            </div>
+          </div>
+          <label>
+            Photos
+            <input
+              type="file"
+              id="locationPhotos"
+              accept="image/*"
+              multiple
+            />
+            <span style="font-size: 13px; color: #999">
+              You can attach a few photos to help moderation.
+            </span>
+          </label>
+          <div class="modal-actions">
+            <div class="modal-actions-row">
+              <button id="saveProfile" class="btn primary">💾 Сохранить</button>
+              <button
+                id="logoutBtn"
+                class="btn secondary"
+                onclick="window.location.href = '/logout'"
+              >
+                🚪 Выйти
+              </button>
+            </div>
+            <div class="modal-actions-row">
+              <button id="deleteAccountBtn" class="btn danger">
+                🗑️ Удалить аккаунт
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="secretFlash" class="secret-flash"></div>
+
+      <div id="suggestModal" class="modal hidden">
+        <div class="modal-content">
+          <h2>➕ Новый город</h2>
+          <label>
+            Название города
+            <input
+              type="text"
+              id="newCityName"
+              placeholder="Казань, Екатеринбург..."
+            />
+          </label>
+          <div class="modal-actions">
+            <button id="cancelBtn" class="btn secondary">❌ Отмена</button>
+            <button id="submitBtn" class="btn primary">
+              ✅ Предложить город
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="locationModal" class="modal hidden">
+        <div class="modal-content">
+          <h2>➕ Новая локация</h2>
+          <label>
+            Город
+            <div class="city-select-container">
+              <select id="locationCity" required>
+                <option value="">Выбери город...</option>
+                <option value="novosibirsk">Новосибирск</option>
+                <option value="moscow">Москва</option>
+                <option value="spb">Санкт-Петербург</option>
+                <option value="phuket-tai">Пхукет</option>
+                <option value="bangkok-tai">Бангкок</option>
+                <option value="berlin-germany">Берлин</option>
+                <option value="newyork-usa">Нью-Йорк</option>
+                <option value="tokyo-japan">Токио</option>
+                <option value="__new__">➕ Новый город…</option>
+              </select>
+              <input type="text" id="locationNewCity" class="hidden" placeholder="Название города" maxlength="80" style="margin-top:8px;width:100%;box-sizing:border-box" />
+            </div>
+          </label>
+          <label>
+            Название
+            <input
+              type="text"
+              id="locationTitle"
+              placeholder="Красная площадь"
+              required
+            />
+          </label>
+          <label>
+            Описание
+            <textarea
+              id="locationDesc"
+              placeholder="Красивое место..."
+              required
+            ></textarea>
+          </label>
+          <label>
+            Темы (выберите несколько)
+            <div
+              style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px"
+            >
+              <label style="display: flex; align-items: center; gap: 6px">
+                <input type="checkbox" class="theme-select" value="popular" />
+                Popular
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px">
+                <input type="checkbox" class="theme-select" value="culture" />
+                Culture
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px">
+                <input
+                  type="checkbox"
+                  class="theme-select"
+                  value="for-photos"
+                />
+                For Photos
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px">
+                <input
+                  type="checkbox"
+                  class="theme-select"
+                  value="restaurant"
+                />
+                Restaurant
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px">
+                <input type="checkbox" class="theme-select" value="yum" /> Yum
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px">
+                <input type="checkbox" class="theme-select" value="бюджетно" /> Бюджетно
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px">
+                <input type="checkbox" class="theme-select" value="нишевые" /> Нишевые
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px">
+                <input type="checkbox" class="theme-select" value="бары" /> Бары
+              </label>
+            </div>
+            <div
+              style="
+                margin-top: 12px;
+                display: flex;
+                gap: 8px;
+                align-items: center;
+              "
+            >
+              <label
+                style="display: flex; align-items: center; gap: 6px; flex: 1"
+              >
+                <span style="font-size: 14px; color: #999"
+                  >Write your own:</span
+                >
+                <input
+                  type="text"
+                  id="customTheme"
+                  placeholder="Other theme"
+                  style="
+                    flex: 1;
+                    padding: 6px 10px;
+                    border-radius: 6px;
+                    border: 1px solid #444;
+                    background: #1a1a1a;
+                    color: #fff;
+                    font-size: 14px;
+                  "
+                />
+              </label>
+            </div>
+          </label>
+          <div class="modal-actions">
+            <button id="locationCancel" class="btn secondary">❌ Отмена</button>
+            <button id="locationSubmit" class="btn primary">
+              ✅ Предложить
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="placeModal" class="place-modal hidden">
+        <div class="place-modal-overlay" onclick="closePlaceModal()">
+          <div class="place-modal-content" onclick="event.stopPropagation()">
+            <div class="place-gallery">
+              <button class="gallery-prev" onclick="changePhoto(-1)">❮</button>
+              <img id="placePhotoMain" src="" alt="" />
+              <button class="gallery-next" onclick="changePhoto(1)">❯</button>
+              <div id="photoCounter" class="photo-counter">1/1</div>
+            </div>
+            <div class="place-info">
+              <div class="place-title-row">
+                <h2 id="placeTitleModal"></h2>
+                <button class="sx-btn primary place-hbtn" id="letsGoBtn">🚀 Let's Go</button>
+                <button class="place-star" id="placeCollBtn" title="В коллекцию">☆</button>
+              </div>
+              <p id="placeDescModal"></p>
+              <div id="placeMap" class="place-map">🗺️ Карта скоро появится</div>
+              <div id="placeReviews"></div>
+              <button onclick="closePlaceModal()" class="place-close-btn">
+                ✕ Закрыть
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="map-view" id="mapView">
+        <div class="map-view-header">
+          <h2 id="mapViewTitle">Map - Novosibirsk</h2>
+          <button class="map-close-btn" onclick="closeMapView()">✕</button>
+        </div>
+        <div id="mapViewContainer"></div>
+      </div>
+
+      <div class="search-view" id="searchView">
+        <div class="search-panel">
+          <div class="search-panel-top">
+            <h2>Search users</h2>
+            <button class="map-close-btn" onclick="closeSearchView()">✕</button>
+          </div>
+          <div class="search-input-wrapper">
+            <input
+              type="text"
+              id="userSearchInput"
+              placeholder="Search by name or nickname"
+            />
+          </div>
+          <div id="searchResults" class="search-results">
+            <p style="color:#888; padding: 10px 0;">Type to search users...</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-view" id="gameView">
+        <div class="game-panel">
+          <div class="game-panel-top">
+            <h2>Games</h2>
+            <button class="map-close-btn" onclick="closeGameView()">✕</button>
+          </div>
+          <div class="game-tabs">
+            <button class="game-tab active" data-game="ratDen">Rat Den</button>
+            <button class="game-tab" data-game="blockBlast">Block Blast</button>
+            <button class="game-tab" data-game="sudoku">Sudoku</button>
+          </div>
+          <div class="game-card">
+            <div class="game-card-header">
+              <div>
+                <h3 id="gameTitle">Rat Den</h3>
+                <p id="gameDesc"> </p>
+              </div>
+              <div class="game-stats">
+                <span><span class="game-stat-label" id="gameStatLabel">Caught</span><strong id="gameScore">0</strong></span>
+              </div>
+            </div>
+            <div class="game-canvas-wrapper">
+              <canvas id="gameCanvas"></canvas>
+            </div>
+            <div id="gameDomArea" class="game-dom-area"></div>
+            <div class="game-actions">
+              <button id="startGameBtn" class="add-friend-btn">Start</button>
+              <button id="pauseGameBtn" class="add-friend-btn">Pause</button>
+              <button id="resetGameBtn" class="add-friend-btn">Restart</button>
+            </div>
+            <div class="game-info">
+              <span id="gameStatus">Press Start Hunt. Watch the black screen and catch the rat.</span>
+            </div>
+            <div id="blockTray" class="game-tray"></div>
+            <div id="sudokuPad" class="game-tray"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-nav">
+        <button id="chatsNavBtn" class="nav-button">
+          <span class="nav-icon">💬</span>
+          <span class="nav-label">Chats</span>
+        </button>
+        <button id="feedNavBtn" class="nav-button active">
+          <span class="nav-icon">🌍</span>
+          <span class="nav-label">Feed</span>
+        </button>
+        <button id="mapNavBtn" class="nav-button">
+          <span class="nav-icon">🗺️</span>
+          <span class="nav-label">Map</span>
+        </button>
+        <button id="profileNavBtn" class="nav-button">
+          <span class="nav-icon">👤</span>
+          <span class="nav-label">Profile</span>
+        </button>
+      </div>
+    </div>
+
+    <link rel="stylesheet" href="/static/css/social.css" />
+    <script src="/static/js/social.js"></script>
+    <script src="/static/js/snake-game.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="/static/js/places-data.js"></script>
+    <script src="/static/js/index.js"></script>
+  </body>
+</html>
+

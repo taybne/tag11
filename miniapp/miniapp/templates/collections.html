@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Коллекции — TAG</title>
+<link rel="stylesheet" href="/static/css/social.css">
+<link rel="stylesheet" href="/static/css/collections.css">
+</head>
+<body>
+<div class="app">
+  <div class="hd"><a href="/">← Назад</a><h1>⭐ Коллекции</h1></div>
+  <div class="pad">
+    <div class="card">
+      <div class="sx-form">
+        <b>Новая коллекция</b>
+        <input class="sx-input" id="nTitle" maxlength="120" placeholder="Например: Places to visit before 25">
+        <input class="sx-input" id="nDesc" maxlength="500" placeholder="Описание (необязательно)">
+        <select class="sx-input" id="nPriv"><option value="private">🔒 Приватная — только я</option><option value="friends">👥 Только друзья</option><option value="public">🌍 Публичная — по ссылке видят все</option></select>
+        <button class="sx-btn primary" id="nCreate">Создать</button>
+        <div class="sx-muted">Идеи: My favorite coffee spots · Architecture in Berlin · Perfect date locations · Secret places in my city · Summer memories</div>
+      </div>
+    </div>
+    <div id="invited"></div>
+    <h2>Мои коллекции</h2><div id="mine"></div>
+    <h2>Совместные со мной</h2><div id="joined"></div>
+    <h2>Публичные подборки</h2><div id="pub"></div>
+  </div>
+</div>
+<script src="/static/js/social.js"></script>
+<script src="/static/js/collections.js"></script>
+</body>
+</html>

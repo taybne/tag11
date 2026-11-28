@@ -36,12 +36,12 @@ async function updateFavoritesList() {
   const d = await SOCIAL.api("/api/collections");
   const cols = (d.mine || []).concat(d.joined || []);
   if (!cols.length) {
-    container.innerHTML = '<p>Коллекций пока нет. Нажмите ☆ на любом месте, чтобы создать первую.</p><a class="sx-btn" href="/collections" style="text-decoration:none;display:inline-block">Открыть коллекции</a>';
+    container.innerHTML = '<p>Коллекций пока нет. Нажмите ☆ на любом месте, чтобы создать первую.</p><a class="sx-btn" href="/profile#collections" style="text-decoration:none;display:inline-block">Открыть коллекции</a>';
     return;
   }
   container.innerHTML = cols
-    .map((c) => `<a class="favorite-item" href="/collections#c${c.id}" style="text-decoration:none;color:inherit"><span>${escHtml(c.title)} · ${c.count}</span><span>★</span></a>`)
-    .join("") + '<a class="sx-btn" href="/collections" style="text-decoration:none;display:inline-block;margin-top:8px">Все коллекции</a>';
+    .map((c) => `<a class="favorite-item" href="/profile#c${c.id}" style="text-decoration:none;color:inherit"><span>${escHtml(c.title)} · ${c.count}</span><span>★</span></a>`)
+    .join("") + '<a class="sx-btn" href="/profile#collections" style="text-decoration:none;display:inline-block;margin-top:8px">Все коллекции</a>';
 }
 
 function findPlaceByTitle(title) {
@@ -78,7 +78,7 @@ if (secretEyeBtn) {
 }
 
 function showFavorites() {
-  location.href = "/collections";
+  location.href = "/profile#collections";
 }
 
 favoritesBtn.onclick = showFavorites;
@@ -116,6 +116,7 @@ function closeMapView() {
 }
 
 function openMapView() {
+  if (window.closeColFeed) closeColFeed();
   closeSearchView();
   closeGameView();
   burgerMenu.classList.remove("open");
@@ -137,8 +138,9 @@ function openMapView() {
     "newyork-usa": "New York",
     "tokyo-japan": "Tokyo",
   };
-  document.getElementById("mapViewTitle").textContent =
-    "Map - " + (cityNames[currentCity] || "City");
+  // keep the map above the bottom navigation, whatever its height is
+  const navEl = document.querySelector(".bottom-nav");
+  mapView.style.bottom = (navEl ? navEl.offsetHeight : 76) + "px";
 
   profileModal.classList.add("hidden");
   document
@@ -186,22 +188,35 @@ function openMapView() {
       const places = Object.keys(placesData).flatMap((cityKey) =>
         getVisiblePlaces(cityKey),
       );
+      // Popup = only the place name; tapping it opens the place card
+      const popupPlaces = [];
+      const popupHtml = (place, label) => {
+        popupPlaces.push(place);
+        return `<a href="#" class="map-pop-link" data-idx="${popupPlaces.length - 1}">${escHtml(label)}</a>`;
+      };
       places.forEach((place) => {
         if (Array.isArray(place.locations) && place.locations.length) {
           place.locations.forEach((loc) => {
             L.marker(loc.coords, { icon: tagPin })
               .addTo(mapViewInstance)
-              .bindPopup(
-                `<div style="color: #fff; font-weight: 600;">${loc.label || place.title}</div>`,
-              );
+              .bindPopup(popupHtml(place, place.title), { closeButton: false });
           });
         } else if (place.coords) {
           L.marker(place.coords, { icon: tagPin })
             .addTo(mapViewInstance)
-            .bindPopup(
-              `<div style="color: #fff; font-weight: 600;">${place.title}${isSecretPlace(place) ? ' ¿' : ''}</div><div style="color: #ccc; font-size: 12px;">${place.desc}</div>`,
-            );
+            .bindPopup(popupHtml(place, place.title), { closeButton: false });
         }
+      });
+      if (window.initMapLayers) window.initMapLayers(mapViewInstance);
+      mapViewInstance.on("popupopen", (e) => {
+        const el = e.popup.getElement();
+        const link = el && el.querySelector(".map-pop-link:not(.map-lyr-link)");
+        if (!link) return;
+        link.onclick = (ev) => {
+          ev.preventDefault();
+          const place = popupPlaces[Number(link.dataset.idx)];
+          if (place) openPlaceModal(place);
+        };
       });
     }
   }, 100);
@@ -228,6 +243,7 @@ function closeGameView() {
 
 function openGameView() {
   const gameView = document.getElementById("gameView");
+  if (window.closeColFeed) closeColFeed();
   closeMapView();
   closeSearchView();
   burgerMenu.classList.remove("open");
@@ -309,6 +325,7 @@ async function renderSearchResults(query = "") {
 
 function openSearchView() {
   const searchView = document.getElementById("searchView");
+  if (window.closeColFeed) closeColFeed();
   closeMapView();
   closeGameView();
   burgerMenu.classList.remove("open");
@@ -372,6 +389,7 @@ feedNavBtn.onclick = () => {
   closeMapView();
   closeSearchView();
   closeGameView();
+  if (window.closeColFeed) closeColFeed();
 };
 
 profileCloseBtn.onclick = () => {

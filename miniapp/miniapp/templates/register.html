@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Register - TAG</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/static/css/auth.css" />
+  </head>
+  <body>
+    <div class="register-container">
+      <h1>Register for TAG</h1>
+      {% if error %}
+      <div class="error">{{ error }}</div>
+      {% endif %}
+      <form method="POST">
+        <div class="form-group">
+          <label for="nickname">Nickname</label>
+          <input type="text" id="nickname" name="nickname" required placeholder="Your nickname" />
+        </div>
+        <button type="submit" class="btn btn-primary">
+          Register
+        </button>
+      </form>
+      <div class="login-link">
+        <a href="{{ url_for('login') }}">Already have an account? Login</a>
+      </div>
+    </div>
+  </body>
+</html>

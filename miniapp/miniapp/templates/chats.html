@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Chats - TAG</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    <link rel="stylesheet" href="/static/css/chats.css" />
+  </head>
+  <body
+    data-user-id="{{ current_user.id }}"
+    data-user-name="{{ current_user.nickname }}"
+  >
+    <div class="app">
+      <div class="header">
+        <button class="back-btn" id="backBtn" style="visibility:hidden">← Back</button>
+        <h1 id="hdrTitle">Chats</h1>
+        <button class="hdr-btn" id="findBtn" title="Найти людей">👥</button>
+      </div>
+
+      <div id="searchView">
+        <div class="search-container">
+          <input type="text" class="search-input" placeholder="🔍" id="searchInput" />
+        </div>
+        <div id="requestsBox"></div>
+        <div class="users-list" id="usersList"></div>
+      </div>
+
+      <div id="chatView" class="chat-container">
+        <div class="chat-header"><h2 id="chatUserName">Chat</h2></div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-container">
+          <input type="file" id="fileInput" accept="image/*,video/*,audio/*,application/*,text/*" style="display: none" />
+          <button class="plus-btn" id="plusBtn" title="Места, коллекции, план, DROP">＋</button>
+          <button class="attach-btn" id="attachBtn">📎</button>
+          <input type="text" class="chat-input" id="messageInput" placeholder="Type your message..." autocomplete="off" />
+          <button class="send-btn" id="sendBtn">Send</button>
+        </div>
+      </div>
+
+      <div class="bottom-nav">
+        <button id="chatsNavBtn" class="nav-button active"><span class="nav-icon">💬</span><span class="nav-label">Chats</span></button>
+        <button id="feedNavBtn" class="nav-button"><span class="nav-icon">🌍</span><span class="nav-label">Feed</span></button>
+        <button id="mapNavBtn" class="nav-button"><span class="nav-icon">🗺️</span><span class="nav-label">Map</span></button>
+        <button id="profileNavBtn" class="nav-button"><span class="nav-icon">👤</span><span class="nav-label">Profile</span></button>
+      </div>
+    </div>
+
+    <link rel="stylesheet" href="/static/css/social.css" />
+    <script src="/static/js/social.js"></script>
+    <script src="/static/js/chats.js"></script>
+  </body>
+</html>

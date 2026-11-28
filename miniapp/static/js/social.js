@@ -221,7 +221,7 @@
     if (d.error) return;
     const all = (d.mine || []).concat((d.joined || []).filter((c) => c.can_edit));
     let changed = false;
-    const DEFAULT_TITLE = "Избранное";
+    const DEFAULT_TITLE = "Favs";
     const addToDefault = async () => {
       let def = (d.mine || []).find((c) => c.title === DEFAULT_TITLE);
       if (!def) {
@@ -240,9 +240,9 @@
     };
     const ov = sheet("<h3>⭐ Выберите коллекцию</h3><div class='sx-muted' style='margin-bottom:8px'>" + esc(p.title) + '</div><div id="sxCols"></div>' +
       '<div class="sx-section"><div class="sx-form"><input class="sx-input" id="sxNew" placeholder="Новая коллекция, например «Кофейни для работы»" maxlength="120">' +
-      '<select class="sx-input" id="sxPriv"><option value="private">🔒 Приватная</option><option value="friends">👥 Только друзья</option><option value="public">🌍 Публичная</option></select>' +
+      '<select class="sx-input" id="sxPriv"><option value="private">🔒 Приватная — только вы</option><option value="friends">👥 Друзья — по ссылке</option><option value="public">🌍 Публичная — в ленте коллекций</option></select>' +
       '<button class="sx-btn primary" id="sxCreate">Создать и добавить</button></div></div>' +
-      '<div class="sx-actions"><a class="sx-btn ghost" href="/collections" style="text-decoration:none;color:inherit">Все коллекции</a><button class="sx-btn ghost" id="sxClose">Готово</button></div>');
+      '<div class="sx-actions"><a class="sx-btn ghost" href="/profile#collections" style="text-decoration:none;color:inherit">Все коллекции</a><button class="sx-btn ghost" id="sxClose">Готово</button></div>');
     const box = ov.querySelector("#sxCols");
     const draw = () => {
       box.innerHTML = all.length ? "" : '<p class="sx-muted">Коллекций пока нет — создайте первую ниже.</p>';
@@ -283,7 +283,7 @@
       const fav = await api("/api/favorite_locations");
       if (!Array.isArray(fav)) return;
       if (fav.length) {
-        const c = await post("/api/collections", { title: "Избранное", privacy: "private" });
+        const c = await post("/api/collections", { title: "Favs", privacy: "private" });
         if (c.collection) {
           for (const title of fav) {
             let place = null;
@@ -303,5 +303,107 @@
     toast(r.error || "Коллекция отправлена ✓");
   }
 
-  window.SOCIAL = { esc, api, post, toast, sheet, info, starsHtml, renderReviews, sharePlace, letsGo, pickCollection, pickPeople, loadSaved, isSaved, migrateFavorites, shareCollection };
+
+
+  /* ---------- pick places from the catalogue (search + checkboxes) ---------- */
+  const CITY_LABEL = { novosibirsk: "Новосибирск", moscow: "Москва", spb: "Санкт-Петербург", "china-beijing": "Пекин", "china-zhangjiajie": "Чжанцзяцзе", "phuket-tai": "Пхукет", "bangkok-tai": "Бангкок", "berlin-germany": "Берлин", "newyork-usa": "Нью-Йорк", "tokyo-japan": "Токио" };
+  function catalogue() {
+    const out = [];
+    try {
+      Object.keys(placesData).forEach((city) => {
+        (placesData[city] || []).forEach((p) => {
+          if (p.secret === true || p.title === "Neighborhood Bar" || p.title === "Презервативная") return;
+          out.push(info(Object.assign({}, p, { _city: city })));
+        });
+      });
+    } catch (e) {}
+    return out;
+  }
+  /* preselected: array of place keys already in the collection. Resolves to array of chosen place infos (or null if cancelled). */
+  function pickPlaces(title, preselected) {
+    const all = catalogue();
+    const chosen = new Map();
+    (preselected || []).forEach((k) => chosen.set(k, all.find((p) => p.key === k) || { key: k }));
+    return new Promise((resolve) => {
+      const ov = sheet('<h3>' + esc(title || "Добавить локации") + '</h3><input class="sx-input" id="sxQ" placeholder="🔍 Поиск по названию или городу" style="margin:8px 0"><div id="sxPl" style="max-height:52vh;overflow:auto"></div>' +
+        '<div class="sx-actions"><button class="sx-btn ghost" id="sxPc">Отмена</button><button class="sx-btn primary" id="sxPo">Готово</button></div>');
+      const box = ov.querySelector("#sxPl"), q = ov.querySelector("#sxQ"), ok = ov.querySelector("#sxPo");
+      const upd = () => (ok.textContent = "Готово · " + chosen.size);
+      const draw = () => {
+        const t = q.value.trim().toLowerCase();
+        box.innerHTML = "";
+        let n = 0;
+        all.forEach((p) => {
+          if (t && !(p.title.toLowerCase().includes(t) || (CITY_LABEL[p.city] || p.city).toLowerCase().includes(t))) return;
+          if (++n > 120) return;
+          const r = document.createElement("label");
+          r.className = "sx-person";
+          r.innerHTML = '<input type="checkbox"' + (chosen.has(p.key) ? " checked" : "") + '>' + (p.photo ? '<img class="sx-ava" style="border-radius:10px" src="' + esc(p.photo) + '">' : '<span class="sx-ava" style="border-radius:10px">📍</span>') + '<span><b>' + esc(p.title) + '</b><br><span class="sx-muted">' + esc(CITY_LABEL[p.city] || p.city) + "</span></span>";
+          r.querySelector("input").onchange = (e) => { e.target.checked ? chosen.set(p.key, p) : chosen.delete(p.key); upd(); };
+          box.appendChild(r);
+        });
+        if (!n) box.innerHTML = '<p class="sx-muted">Ничего не найдено</p>';
+      };
+      q.oninput = draw; draw(); upd();
+      ov.querySelector("#sxPc").onclick = () => { ov.remove(); resolve(null); };
+      ok.onclick = () => { ov.remove(); resolve(Array.from(chosen.values())); };
+    });
+  }
+
+  /* ---------- open a collection in-app (no page change) ---------- */
+  function findPlace(key) {
+    const i = String(key).indexOf("::");
+    if (i < 0) return null;
+    try { const l = placesData[key.slice(0, i)]; return Array.isArray(l) ? l.find((p) => p.title === key.slice(i + 2)) || null : null; } catch (e) { return null; }
+  }
+  async function openCollection(id) {
+    const c = await api("/api/collections/" + id);
+    if (!c || c.error) return toast((c && c.error) || "Коллекция недоступна");
+    const me = Number(document.body.dataset.userId) || null;
+    const ov = sheet(
+      '<h3 style="font-size:20px">' + esc(c.title) + '</h3><div class="sx-muted">@' + esc(c.owner.nickname) + " · " + c.count + " мест</div>" +
+      (c.description ? '<p style="margin:10px 0;opacity:.8">' + esc(c.description) + "</p>" : "") +
+      '<div id="sxColItems" style="margin-top:10px"></div><div class="sx-actions" id="sxColAct"></div>');
+    const box = ov.querySelector("#sxColItems");
+    if (!c.items.length) box.innerHTML = '<p class="sx-muted">В коллекции пока нет мест.</p>';
+    c.items.forEach((i) => {
+      const r = document.createElement("div");
+      r.className = "sx-col-row";
+      r.innerHTML = (i.photo ? '<img class="sx-ava" style="width:52px;height:52px;border-radius:12px" src="' + esc(i.photo) + '">' : '<span class="sx-ava" style="width:52px;height:52px;border-radius:12px">📍</span>') +
+        '<div class="t"><b>' + esc(i.title) + '</b><span class="sx-muted">' + esc(i.city) + "</span></div>";
+      r.onclick = () => {
+        const p = findPlace(i.place_key);
+        if (p && typeof window.openPlaceModal === "function") { ov.remove(); window.openPlaceModal(p); }
+        else location.href = "/?favorite=" + encodeURIComponent(i.title);
+      };
+      box.appendChild(r);
+    });
+    const act = ov.querySelector("#sxColAct");
+    if (me && !c.is_owner && !c.can_edit) {
+      const sv = document.createElement("button");
+      sv.className = "sx-btn primary";
+      const paint = () => (sv.textContent = c.saved ? "★ Сохранено" : "☆ Сохранить");
+      paint();
+      sv.onclick = async () => {
+        const r = await post("/api/collections/" + c.id + "/save", {}, c.saved ? "DELETE" : "POST");
+        if (r.error) return toast(r.error);
+        c.saved = !c.saved; paint();
+        toast(c.saved ? "Сохранено в «Сохранённые чужие»" : "Убрано из сохранённых");
+        document.dispatchEvent(new CustomEvent("collections-changed"));
+      };
+      act.appendChild(sv);
+    }
+    if (me) {
+      const sd = document.createElement("button");
+      sd.className = "sx-btn"; sd.textContent = "📤 Отправить";
+      sd.onclick = () => shareCollection(c);
+      act.appendChild(sd);
+    }
+    const cl = document.createElement("button");
+    cl.className = "sx-btn ghost"; cl.textContent = "Закрыть";
+    cl.onclick = () => ov.remove();
+    act.appendChild(cl);
+  }
+
+  window.SOCIAL = { esc, api, post, toast, sheet, info, starsHtml, renderReviews, sharePlace, letsGo, pickCollection, pickPeople, loadSaved, isSaved, migrateFavorites, shareCollection, openCollection, pickPlaces };
 })();

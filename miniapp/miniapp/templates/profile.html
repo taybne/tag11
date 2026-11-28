@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Profile - TAG</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/static/css/profile.css" />
+  </head>
+  <body
+    data-user-id="{{ current_user.id }}"
+    data-user-name="{{ current_user.nickname }}"
+  >
+    <div class="app">
+      <section class="profile-shell">
+        <button id="secretEyeBtn" class="secret-eye-btn" type="button" aria-label="Unlock hidden locations">
+          <span class="secret-eye-shape"></span>
+          <span class="secret-eye-pupil"></span>
+        </button>
+        <img
+          src="/static/photos/tag-mark-transparent-crop.png"
+          alt=""
+          class="profile-bg-logo"
+          aria-hidden="true"
+        />
+        <div class="profile-content">
+          <div class="profile-card">
+            <label for="avatarInput" class="avatar-upload">
+              <img
+                id="profileAvatar"
+                src="{{ current_user.avatar or ('https://via.placeholder.com/120x120/fff5f5/ffd700?text=' ~ current_user.nickname[0].upper()) }}"
+                alt="{{ current_user.nickname }}"
+                class="profile-avatar"
+              />
+              <div class="upload-overlay">Tap to change<br />avatar</div>
+            </label>
+            <input
+              type="file"
+              id="avatarInput"
+              accept="image/*"
+              style="display: none"
+            />
+
+            <div class="profile-info">
+              <div class="profile-nickname" id="profileNickname">
+                {{ current_user.nickname }}
+              </div>
+              <input
+                type="text"
+                id="nicknameInput"
+                class="nickname-edit"
+                placeholder="New nickname"
+                value="{{ current_user.nickname }}"
+              />
+            </div>
+          </div>
+
+          <div class="favorites-section">
+            <h3>⭐ Коллекции</h3>{% if is_admin %}<p style="margin-bottom:8px"><a href="/admin" style="color:#ff9ec7">🛠 Админка</a> · <a href="/moderation" style="color:#ff9ec7">Модерация</a></p>{% endif %}
+            <div id="favoritesList" class="favorites-list">
+              <p class="favorites-hint">Загрузка…</p>
+            </div>
+          </div>
+
+          <div class="profile-section">
+            <h3>Photos</h3>
+            <input
+              type="file"
+              id="locationPhotos"
+              class="photo-input"
+              accept="image/*"
+              multiple
+            />
+            <p class="section-hint" style="margin-top: 10px">
+              You can attach a few photos to help moderation.
+            </p>
+          </div>
+
+          <div class="modal-actions">
+            <div class="modal-actions-row">
+              <button id="saveProfile" class="btn primary">Save</button>
+              <button
+                id="logoutBtn"
+                class="btn secondary"
+                type="button"
+                onclick="window.location.href='/logout'"
+              >
+                Logout
+              </button>
+            </div>
+            <div class="modal-actions-row">
+              <button id="deleteAccountBtn" class="btn danger" type="button">
+                Delete account
+              </button>
+            </div>
+          </div>
+
+          <div id="statusText" class="status-text"></div>
+        </div>
+      </section>
+    </div>
+
+    <div id="secretFlash" class="secret-flash"></div>
+
+    <div class="bottom-nav">
+      <button id="chatsNavBtn" class="nav-button">
+        <span class="nav-icon">💬</span>
+        <span class="nav-label">Chats</span>
+      </button>
+      <button id="feedNavBtn" class="nav-button">
+        <span class="nav-icon">🌍</span>
+        <span class="nav-label">Feed</span>
+      </button>
+      <button id="mapNavBtn" class="nav-button">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">Map</span>
+      </button>
+      <button id="profileNavBtn" class="nav-button active">
+        <span class="nav-icon">👤</span>
+        <span class="nav-label">Profile</span>
+      </button>
+    </div>
+
+    <script src="/static/js/profile.js"></script>
+  </body>
+</html>

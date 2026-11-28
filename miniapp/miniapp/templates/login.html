@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Login - TAG</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/static/css/auth.css" />
+  </head>
+  <body>
+    <div class="login-container">
+      <h1>Login to TAG</h1>
+      {% if error %}
+      <div class="error">{{ error }}</div>
+      {% endif %}
+      <form method="POST">
+        <div class="form-group">
+          <label for="nickname">Nickname</label>
+          <input type="text" id="nickname" name="nickname" required autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </div>
+        <button type="submit" class="btn btn-primary">Login</button>
+      </form>
+      <div class="register-link">
+        <a href="{{ url_for('register') }}">Register</a>
+      </div>
+    </div>
+  </body>
+</html>

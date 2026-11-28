@@ -163,7 +163,7 @@ function renderMessage(m) {
   } else if (kind === "drop" && p.place) {
     html = '<div class="rich drop-hidden" data-drop="1"><div class="big">💧</div><div class="ttl">DROP</div><div class="sub">' + esc(p.teaser || "Секретное место. Нажмите, чтобы открыть") + "</div></div>";
   } else if (kind === "collection") {
-    html = '<div class="rich">' + (p.cover ? '<img class="cover" src="' + esc(p.cover) + '">' : "") + '<div class="body"><div class="tag">Коллекция</div><div class="ttl">🗂 ' + esc(p.title) + '</div><div class="sub">' + esc(p.description || "") + " · " + (p.count || 0) + ' мест · от ' + esc(p.owner) + '</div><div class="row"><a class="mini-btn" href="/c/' + esc(p.token) + '">Открыть</a></div></div></div>';
+    html = '<div class="rich">' + (p.cover ? '<img class="cover" src="' + esc(p.cover) + '">' : "") + '<div class="body"><div class="tag">Коллекция</div><div class="ttl">🗂 ' + esc(p.title) + '</div><div class="sub">' + esc(p.description || "") + " · " + (p.count || 0) + ' мест · от ' + esc(p.owner) + '</div><div class="row"><button class="mini-btn" data-open-col="' + p.id + '">Открыть</button></div></div></div>';
   } else if (kind === "plan" && p.place) {
     html = placeCard(p.place, "Let's Go 🚀") + '<div class="rich"><div class="body"><div class="sub">' + (p.when ? "🕒 " + esc(p.when) + "<br>" : "") + (p.note ? esc(p.note) : "") + '</div>' +
       (mine ? "" : '<div class="row" data-plan="' + p.plan_id + '"><button class="glyph-btn" data-s="going" title="Иду">✓</button><button class="glyph-btn" data-s="maybe" title="Может быть">?</button><button class="glyph-btn" data-s="declined" title="Не получится">✕</button></div>') + "</div></div>";
@@ -194,7 +194,7 @@ function renderMessage(m) {
   div.querySelectorAll("[data-collab] button").forEach((b) => (b.onclick = async () => {
     const r = await S.post("/api/collections/" + p.collection_id + "/respond", { accept: b.dataset.a === "1" });
     if (r.error) return S.toast(r.error);
-    b.parentElement.innerHTML = b.dataset.a === "1" ? '<a class="mini-btn" href="/collections">Открыть подборку</a>' : '<span class="sub">Отклонено</span>';
+    b.parentElement.innerHTML = b.dataset.a === "1" ? '<a class="mini-btn" href="/profile#collections">Открыть подборку</a>' : '<span class="sub">Отклонено</span>';
   }));
   const box = document.getElementById("chatMessages");
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
@@ -265,7 +265,7 @@ async function chooseCollection(title, onlyOwn) {
   return new Promise((resolve) => {
     const ov = S.sheet("<h3>" + esc(title) + '</h3><div id="cc"></div>');
     const box = ov.querySelector("#cc");
-    if (!cols.length) box.innerHTML = '<p class="sx-muted">Коллекций пока нет. <a href="/collections" style="color:var(--neon)">Создать</a></p>';
+    if (!cols.length) box.innerHTML = '<p class="sx-muted">Коллекций пока нет. <a href="/profile#collections" style="color:var(--neon)">Создать</a></p>';
     cols.forEach((c) => {
       const r = document.createElement("div");
       r.className = "sx-col-row";

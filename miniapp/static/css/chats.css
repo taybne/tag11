@@ -498,3 +498,9 @@ body {
 .nav-icon { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; transition: background .2s, box-shadow .2s; }
 .nav-button.active .nav-icon { background: rgba(255, 182, 217, 0.18); box-shadow: 0 0 12px rgba(255, 182, 217, 0.25); }
     
+
+/* compact bottom nav */
+.bottom-nav { padding: 4px 12px calc(4px + env(safe-area-inset-bottom)) !important; }
+.nav-button { padding: 2px 8px !important; gap: 1px !important; }
+.nav-icon { width: 36px !important; height: 36px !important; font-size: 20px !important; }
+.nav-label { font-size: 11px !important; line-height: 1.1; }

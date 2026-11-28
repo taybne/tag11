@@ -23,19 +23,40 @@ load_dotenv()
 
 # ===== PATH =====
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+# Where the database and user uploads live. On a server point DATA_DIR at a persistent volume.
+DATA_DIR = os.path.abspath(os.environ.get('DATA_DIR') or BASE_DIR)
+UPLOAD_ROOT = os.path.join(DATA_DIR, 'uploads')
+os.makedirs(UPLOAD_ROOT, exist_ok=True)
 
 # ===== APP =====
 app = Flask(__name__, template_folder='templates')
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY') or 'dev-only-change-me'
 ADMIN_NICKNAMES = {n.strip() for n in os.environ.get('ADMIN_NICKNAMES', '').split(',') if n.strip()}
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(BASE_DIR, 'tag.db')
+_db_url = os.environ.get('DATABASE_URL')
+if _db_url:
+    if _db_url.startswith('postgres://'):
+        _db_url = 'postgresql://' + _db_url[len('postgres://'):]
+else:
+    _db_url = 'sqlite:///' + os.path.join(DATA_DIR, 'tag.db')
+app.config['SQLALCHEMY_DATABASE_URI'] = _db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['TEMPLATES_AUTO_RELOAD'] = True
-app.config['UPLOAD_FOLDER'] = os.path.join(BASE_DIR, 'uploads')
+app.config['UPLOAD_FOLDER'] = UPLOAD_ROOT
 app.config['MAX_CONTENT_LENGTH'] = 60 * 1024 * 1024
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 app.config['REMEMBER_COOKIE_DURATION'] = timedelta(days=365)
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
+_production = os.environ.get('FLASK_DEBUG', '1') == '0'
+if _production:
+    if not os.environ.get('SECRET_KEY'):
+        raise RuntimeError('Set SECRET_KEY in the environment variables before running in production')
+    app.config['SESSION_COOKIE_SECURE'] = True
+    app.config['REMEMBER_COOKIE_SECURE'] = True
+    app.config['TEMPLATES_AUTO_RELOAD'] = False
+    # behind Railway's proxy: trust X-Forwarded-* so links/OG tags use https and the real host
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 socketio = SocketIO(app, cors_allowed_origins="*")
 
@@ -404,7 +425,7 @@ def save_upload(file, subdir, max_mb=30):
     if size > max_mb * 1024 * 1024:
         return None, f'Файл больше {max_mb} МБ'
     name = f'{uuid.uuid4().hex}.{ext}'
-    folder = os.path.join(BASE_DIR, 'uploads', subdir)
+    folder = os.path.join(UPLOAD_ROOT, subdir)
     os.makedirs(folder, exist_ok=True)
     file.save(os.path.join(folder, name))
     return {'url': f'/uploads/{subdir}/{name}', 'type': ALLOWED_MEDIA[ext]}, None
@@ -412,8 +433,8 @@ def save_upload(file, subdir, max_mb=30):
 
 def remove_uploaded(url):
     if url and url.startswith('/uploads/'):
-        path = os.path.normpath(os.path.join(BASE_DIR, url.lstrip('/')))
-        if path.startswith(os.path.join(BASE_DIR, 'uploads')) and os.path.exists(path):
+        path = os.path.normpath(os.path.join(UPLOAD_ROOT, url[len('/uploads/'):]))
+        if path.startswith(UPLOAD_ROOT) and os.path.exists(path):
             try:
                 os.remove(path)
             except OSError:
@@ -877,7 +898,7 @@ def photo_suggest():
     if not files or not location or not city or not user_id:
         return jsonify({'error': 'photos, location, city and user_id required'}), 400
 
-    photos_dir = os.path.join(BASE_DIR, 'uploads', 'photos_pending')
+    photos_dir = os.path.join(UPLOAD_ROOT, 'photos_pending')
     os.makedirs(photos_dir, exist_ok=True)
 
     for file in files:
@@ -912,7 +933,7 @@ def upload_file():
         return jsonify({'error': 'Файл больше 50 МБ'}), 400
     file.stream.seek(0)
 
-    uploads_dir = os.path.join(BASE_DIR, 'uploads', 'chat_files')
+    uploads_dir = os.path.join(UPLOAD_ROOT, 'chat_files')
     os.makedirs(uploads_dir, exist_ok=True)
     original = file.filename
     safe = secure_filename(original) or 'file'
@@ -1019,6 +1040,7 @@ def api_review_delete(rid):
 
 # ===== COLLECTIONS =====
 PRIVACY = ('public', 'private', 'friends')
+DEFAULT_COLLECTION = 'Favs'
 
 
 def can_edit_collection(c, user):
@@ -1056,6 +1078,10 @@ def serialize_collection(c, full=False):
         'collaborative': bool(c.collaborative), 'token': c.token, 'url': f'/c/{c.token}',
         'owner': user_brief(c.owner), 'count': len(c.items),
         'cover': next((i.photo for i in c.items if i.photo), None),
+        'preview': [i.title for i in c.items[:3]],
+        'is_default': c.title == DEFAULT_COLLECTION,
+        'saved': bool(user and any(m.user_id == user.id and m.status == 'saved' for m in c.members)),
+        'partners': sum(1 for m in c.members if m.status == 'member'),
         'is_owner': bool(user and user.id == c.owner_id), 'can_edit': can_edit_collection(c, user),
     }
     if full:
@@ -1077,10 +1103,18 @@ def api_collections():
         return d
 
     mine = Collection.query.filter_by(owner_id=uid).order_by(Collection.created_at.desc()).all()
-    joined, invited = [], []
+    if not any(c.title == DEFAULT_COLLECTION for c in mine):
+        # every user has one main "Favs" collection for unsorted places
+        fav = Collection(owner_id=uid, title=DEFAULT_COLLECTION, description='Несортированные места', privacy='private')
+        db.session.add(fav)
+        db.session.commit()
+        mine.append(fav)
+    mine.sort(key=lambda c: (c.title != DEFAULT_COLLECTION,))  # stable: favourites first, rest keep newest-first order
+    joined, invited, saved = [], [], []
     for m in CollectionMember.query.filter_by(user_id=uid).all():
-        (joined if m.status == 'member' else invited).append(m.collection)
+        {'member': joined, 'saved': saved}.get(m.status, invited).append(m.collection)
     return jsonify({'mine': [pack(c) for c in mine], 'joined': [pack(c) for c in joined],
+                    'saved': [serialize_collection(c) for c in saved],
                     'invited': [serialize_collection(c) for c in invited]})
 
 
@@ -1101,8 +1135,19 @@ def api_collections_saved():
 
 @app.route('/api/collections/public')
 def api_collections_public():
-    cols = Collection.query.filter_by(privacy='public').order_by(Collection.created_at.desc()).limit(60).all()
-    return jsonify([serialize_collection(c) for c in cols if c.items])
+    cols = Collection.query.filter_by(privacy='public').order_by(Collection.created_at.desc()).limit(100).all()
+    saved_ids = set()
+    if current_user.is_authenticated:
+        saved_ids = {m.collection_id for m in CollectionMember.query.filter_by(user_id=current_user.id, status='saved')}
+    out = []
+    for c in cols:
+        own = current_user.is_authenticated and c.owner_id == current_user.id
+        if not c.items and not own:
+            continue
+        d = serialize_collection(c)
+        d['saved'] = c.id in saved_ids
+        out.append(d)
+    return jsonify(out)
 
 
 @app.route('/api/collections', methods=['POST'])
@@ -1135,7 +1180,7 @@ def api_collection_update(cid):
     if c.owner_id != current_user.id:
         abort(403)
     d = request.get_json(silent=True) or {}
-    if 'title' in d:
+    if 'title' in d and c.title != DEFAULT_COLLECTION:
         title = str(d['title']).strip()[:120]
         if not title:
             return jsonify({'error': 'Введите название'}), 400
@@ -1158,6 +1203,8 @@ def api_collection_delete(cid):
     c = Collection.query.get_or_404(cid)
     if c.owner_id != current_user.id:
         abort(403)
+    if c.title == DEFAULT_COLLECTION:
+        return jsonify({'error': 'Основную коллекцию Favs удалить нельзя'}), 400
     db.session.delete(c)
     db.session.commit()
     return jsonify({'success': True})
@@ -1254,10 +1301,46 @@ def api_collection_send(cid):
     return jsonify({'success': True, 'sent': sent})
 
 
+@app.route('/api/collections/<int:cid>/save', methods=['POST', 'DELETE'])
+@login_required
+def api_collection_save(cid):
+    """Save (bookmark) someone else's collection so it shows up in my lists and on the map layer."""
+    c = Collection.query.get_or_404(cid)
+    if not can_view_collection(c, current_user):
+        abort(403)
+    if c.owner_id == current_user.id:
+        return jsonify({'success': True})
+    m = CollectionMember.query.filter_by(collection_id=c.id, user_id=current_user.id).first()
+    if request.method == 'DELETE':
+        if m and m.status == 'saved':
+            db.session.delete(m)
+            db.session.commit()
+        return jsonify({'success': True, 'saved': False})
+    if not m:
+        db.session.add(CollectionMember(collection_id=c.id, user_id=current_user.id, status='saved'))
+        db.session.commit()
+    return jsonify({'success': True, 'saved': True})
+
+
+@app.route('/api/layers/friends')
+@login_required
+def api_layer_friends():
+    """Places my friends have rated (for the map layer)."""
+    fids = friend_ids_of(current_user.id)
+    if not fids:
+        return jsonify([])
+    rows = Review.query.filter(Review.user_id.in_(fids)).order_by(Review.created_at.desc()).all()
+    places = {}
+    for r in rows:
+        p = places.setdefault(r.place_key, {'place_key': r.place_key, 'friends': []})
+        p['friends'].append({'nickname': r.user.nickname, 'rating': r.rating})
+    return jsonify(list(places.values()))
+
+
 @app.route('/collections')
 @login_required
 def collections_page():
-    return render_template('collections.html')
+    return redirect('/profile#collections')
 
 
 @app.route('/c/<token>')
@@ -1398,14 +1481,14 @@ def admin_approve_place(sid):
     photos = []
     pending = SuggestionPhoto.query.filter_by(location_title=s.title, city=s.city, status='pending').all()
     if pending:
-        dest = os.path.join(BASE_DIR, 'static', 'photos', city.slug)
+        dest = os.path.join(UPLOAD_ROOT, 'approved', city.slug)
         os.makedirs(dest, exist_ok=True)
         for p in pending:
-            src = os.path.join(BASE_DIR, 'uploads', 'photos_pending', p.filename)
+            src = os.path.join(UPLOAD_ROOT, 'photos_pending', p.filename)
             if os.path.exists(src):
                 fname = secure_filename(p.filename)
                 shutil.move(src, os.path.join(dest, fname))
-                photos.append(f'/static/photos/{city.slug}/{fname}')
+                photos.append(f'/uploads/approved/{city.slug}/{fname}')
             p.status = 'approved'
 
     db.session.add(Location(
@@ -1420,7 +1503,7 @@ def admin_approve_place(sid):
 def admin_reject_place(sid):
     s = Suggestion.query.filter_by(id=sid, type='place').first_or_404()
     for p in SuggestionPhoto.query.filter_by(location_title=s.title, city=s.city, status='pending').all():
-        path = os.path.join(BASE_DIR, 'uploads', 'photos_pending', p.filename)
+        path = os.path.join(UPLOAD_ROOT, 'photos_pending', p.filename)
         if os.path.exists(path):
             os.remove(path)
         p.status = 'rejected'
@@ -1578,9 +1661,15 @@ def chats():
     return render_template("chats.html")
 
 # ===== RUN =====
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))  
-    
+_initialized = False
+
+
+def init_app():
+    """Create tables, seed cities/places, migrate old schemas. Safe to call more than once."""
+    global _initialized
+    if _initialized:
+        return
+    _initialized = True
     with app.app_context():
         db.create_all()
         print("[OK] Database is ready")
@@ -1667,16 +1756,29 @@ if __name__ == "__main__":
         db.session.commit()
         
         print("Cities:", City.query.count())
-        migrate_user_verification_schema() 
+        migrate_user_verification_schema()
+        # rename the old default collection "Избранное" to "Favs"
+        for old in Collection.query.filter_by(title='Избранное').all():
+            if not Collection.query.filter_by(owner_id=old.owner_id, title=DEFAULT_COLLECTION).first():
+                old.title = DEFAULT_COLLECTION
+        db.session.commit()
 
-    # Look up coordinates for branch addresses in the background (needs internet, ~2 min, once)
-    try:
-        import geocoder
-        geocoder.run_in_background()
-    except Exception as exc:
-        print('[GEOCODER] not started:', exc)
+    # Look up coordinates for branch addresses in the background (needs internet, once).
+    # Set GEOCODER=0 on the server once static/branches.json already contains the coordinates.
+    if os.environ.get('GEOCODER', '1') != '0':
+        try:
+            import geocoder
+            geocoder.run_in_background()
+        except Exception as exc:
+            print('[GEOCODER] not started:', exc)
 
+
+# Runs on import too, so `gunicorn app:app` (Railway etc.) gets a ready database.
+init_app()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    debug = os.environ.get("FLASK_DEBUG", "1") == "1"
     print(f"[SERVER] http://0.0.0.0:{port}/")
     print(f"[ADMIN] http://0.0.0.0:{port}/admin/")
-
-    socketio.run(app, host="0.0.0.0", port=port, debug=True)
+    socketio.run(app, host="0.0.0.0", port=port, debug=debug, allow_unsafe_werkzeug=True)

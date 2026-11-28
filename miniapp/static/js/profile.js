@@ -32,21 +32,8 @@ function setStatus(message, type = "") {
   statusText.className = `status-text${type ? ` ${type}` : ""}`;
 }
 
-async function loadFavorites() {
-  try {
-    const response = await fetch("/api/collections");
-    if (!response.ok) throw new Error("collections");
-    const d = await response.json();
-    const cols = (d.mine || []).concat(d.joined || []);
-    const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    favoritesList.innerHTML = cols.length
-      ? cols.map((c) => `<div class="favorite-item"><span onclick="location.href='/collections#c${c.id}'">${esc(c.title)} · ${c.count}</span><button type="button" onclick="location.href='/collections#c${c.id}'">★</button></div>`).join("")
-      : '<p class="favorites-hint">Коллекций пока нет.</p>';
-    favoritesList.insertAdjacentHTML("beforeend", '<p style="margin-top:8px"><a href="/collections" style="color:#ff9ec7">Управлять коллекциями →</a></p>');
-  } catch (error) {
-    favoritesList.innerHTML = '<p class="favorites-hint">Не удалось загрузить коллекции.</p>';
-  }
-}
+// collections are handled in profile-collections.js
+function loadFavorites() {}
 
 function renderFavorites() {}
 
